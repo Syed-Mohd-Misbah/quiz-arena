@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quiz Arena — Live Multiplayer Quiz</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="logo">⚡ Quiz Arena</div>
+      <span id="roomBadge" class="badge hidden"></span>
+    </header>
+
+    <!-- HOME SCREEN -->
+    <section id="homeScreen" class="card center">
+      <h1>Live Quiz Battle</h1>
+      <p class="muted">Create a room as host or join friends with a 6-digit code.</p>
+
+      <div class="home-actions">
+        <div class="box">
+          <h3>Join a Game</h3>
+          <input id="joinCodeInput" type="text" maxlength="6" placeholder="6-digit room code" />
+          <input id="playerNameInput" type="text" maxlength="20" placeholder="Your nickname" />
+          <button class="btn primary" onclick="joinRoom()">Join Room</button>
+        </div>
+
+        <div class="divider">OR</div>
+
+        <div class="box">
+          <h3>Host a Game</h3>
+          <input id="hostTitleInput" type="text" placeholder="Quiz title (e.g., History Showdown)" />
+
+          <label class="field-label" for="topicSelect">Quiz Topic</label>
+          <select id="topicSelect" onchange="toggleCustomBuilder()">
+            <option value="webdev">Web Development</option>
+            <option value="history">History</option>
+            <option value="geography">Geography</option>
+            <option value="maps">World Maps & Flags</option>
+            <option value="custom">Custom Q&A (Create your own)</option>
+          </select>
+
+          <!-- CUSTOM Q&A BUILDER -->
+          <div id="customBuilder" class="custom-builder hidden">
+            <p class="muted" style="margin-top:0;">Add your own questions below:</p>
+            <div id="customQuestionsList" class="custom-list"></div>
+            <button type="button" class="btn secondary small-btn" onclick="addCustomQuestionForm()">+ Add Question</button>
+          </div>
+
+          <label class="field-label" for="timeLimitSelect">Time per question</label>
+          <select id="timeLimitSelect">
+            <option value="10">10 seconds</option>
+            <option value="15" selected>15 seconds</option>
+            <option value="20">20 seconds</option>
+            <option value="30">30 seconds</option>
+            <option value="45">45 seconds</option>
+          </select>
+
+          <label class="field-label">Enter as:</label>
+          <div class="role-toggle">
+            <label class="role-option">
+              <input type="radio" name="hostRole" value="hoster" checked />
+              <span>Hoster (Monitor only)</span>
+            </label>
+            <label class="role-option">
+              <input type="radio" name="hostRole" value="player" />
+              <span>Player (Play too)</span>
+            </label>
+          </div>
+
+          <input id="hostNameInput" type="text" maxlength="20" placeholder="Host nickname (if playing)" class="hidden" />
+
+          <button class="btn secondary" onclick="createRoom()">Create Room</button>
+        </div>
+      </div>
+
+      <p id="homeError" class="error"></p>
+    </section>
+
+    <!-- LOBBY SCREEN -->
+    <section id="lobbyScreen" class="card hidden">
+      <div class="lobby-header">
+        <div>
+          <h2 id="lobbyTitle">Quiz Room</h2>
+          <p class="muted" id="lobbyMeta">Share this code with players:</p>
+        </div>
+        <div class="code-box" id="displayRoomCode">------</div>
+      </div>
+
+      <h3>Players Joined (<span id="playerCount">0</span>)</h3>
+      <div id="playerChips" class="chips"></div>
+
+      <div id="hostLobbyControls" class="hidden">
+        <button class="btn primary full" onclick="startGame()">Start Game</button>
+      </div>
+      <p id="playerWaitMsg" class="muted center hidden">Waiting for the host to start the game...</p>
+    </section>
+
+    <!-- QUESTION SCREEN -->
+    <section id="gameScreen" class="card hidden">
+      <div class="game-top">
+        <span id="qCounter" class="pill">Question 1 / 5</span>
+        <span id="topicPill" class="pill">Topic</span>
+        <span id="timerPill" class="pill timer">15s</span>
+      </div>
+
+      <h2 id="questionText" class="q-text">Loading question...</h2>
+
+      <!-- Options (playable for players, read-only highlight for hoster) -->
+      <div id="optionsGrid" class="options-grid"></div>
+
+      <p id="answerFeedback" class="feedback"></p>
+
+      <!-- LIVE HOST MONITOR (visible ONLY to Hoster role) -->
+      <div id="hostMonitorPanel" class="monitor-panel hidden">
+        <h3>📊 Live Player Choices & Points</h3>
+        <div id="monitorList" class="monitor-list"></div>
+      </div>
+
+      <div id="hostGameControls" class="hidden">
+        <button class="btn secondary full" onclick="nextQuestion()">Next Question</button>
+      </div>
+    </section>
+
+    <!-- LEADERBOARD SCREEN -->
+    <section id="leaderboardScreen" class="card hidden center">
+      <h1>🏆 Final Leaderboard</h1>
+      <div id="leaderboardList" class="leaderboard"></div>
+      <button class="btn primary" onclick="location.reload()">Play Again</button>
+    </section>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
