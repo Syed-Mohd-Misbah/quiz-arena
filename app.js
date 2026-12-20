@@ -1,3 +1,4 @@
+import { FIREBASE_API_KEY } from "./config.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import {
   getFirestore,
@@ -10,7 +11,7 @@ import {
 
 // Reuses your existing free Firebase project (separate "quiz_rooms" collection)
 const firebaseConfig = {
-  apiKey: "AIzaSyAR_sTBGoSCfJd3DfLSMv-Pqbn0Trk7u9I",
+  apiKey: FIREBASE_API_KEY,
   authDomain: "gramclone-c9f46.firebaseapp.com",
   projectId: "gramclone-c9f46",
   storageBucket: "gramclone-c9f46.firebasestorage.app",
