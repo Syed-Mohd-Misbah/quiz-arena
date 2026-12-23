@@ -3,133 +3,241 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Quiz Arena — Live Multiplayer Quiz</title>
+  <title>QUIZ ARENA — Live Multiplayer Showdown</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="app">
-    <header class="topbar">
-      <div class="logo">⚡ Quiz Arena</div>
-      <span id="roomBadge" class="badge hidden"></span>
-    </header>
+  <!-- Editorial Top Navigation -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button type="button" class="brand" onclick="confirmLeaveHome()">
+        <span class="brand-dot"></span>
+        <span>QUIZ ARENA</span>
+      </button>
 
-    <!-- HOME SCREEN -->
-    <section id="homeScreen" class="card center">
-      <h1>Live Quiz Battle</h1>
-      <p class="muted">Create a room as host or join friends with a 6-digit code.</p>
+      <div class="topbar-right">
+        <span id="roomBadge" class="room-badge hidden">ROOM: 000000</span>
+        <button type="button" id="soundToggle" class="nav-pill" onclick="toggleSound()" title="Toggle Sound Effects">SFX: ON</button>
+      </div>
+    </div>
+  </header>
 
-      <div class="home-actions">
-        <div class="box">
-          <h3>Join a Game</h3>
-          <input id="joinCodeInput" type="text" maxlength="6" placeholder="6-digit room code" />
-          <input id="playerNameInput" type="text" maxlength="20" placeholder="Your nickname" />
-          <button class="btn primary" onclick="joinRoom()">Join Room</button>
+  <main class="page">
+    <!-- SCREEN 1: HOME (SPLIT JOIN / HOST) -->
+    <section id="homeScreen" class="screen active">
+      <div class="editorial-hero">
+        <div class="hero-left">
+          <span class="kicker">LIVE MULTIPLAYER ROOMS</span>
+          <h1>PLAY FAST.<br />OWN THE <span>BOARD.</span></h1>
         </div>
-
-        <div class="divider">OR</div>
-
-        <div class="box">
-          <h3>Host a Game</h3>
-          <input id="hostTitleInput" type="text" placeholder="Quiz title (e.g., History Showdown)" />
-
-          <label class="field-label" for="topicSelect">Quiz Topic</label>
-          <select id="topicSelect" onchange="toggleCustomBuilder()">
-            <option value="webdev">Web Development</option>
-            <option value="history">History</option>
-            <option value="geography">Geography</option>
-            <option value="maps">World Maps & Flags</option>
-            <option value="custom">Custom Q&A (Create your own)</option>
-          </select>
-
-          <!-- CUSTOM Q&A BUILDER -->
-          <div id="customBuilder" class="custom-builder hidden">
-            <p class="muted" style="margin-top:0;">Add your own questions below:</p>
-            <div id="customQuestionsList" class="custom-list"></div>
-            <button type="button" class="btn secondary small-btn" onclick="addCustomQuestionForm()">+ Add Question</button>
-          </div>
-
-          <label class="field-label" for="timeLimitSelect">Time per question</label>
-          <select id="timeLimitSelect">
-            <option value="10">10 seconds</option>
-            <option value="15" selected>15 seconds</option>
-            <option value="20">20 seconds</option>
-            <option value="30">30 seconds</option>
-            <option value="45">45 seconds</option>
-          </select>
-
-          <label class="field-label">Enter as:</label>
-          <div class="role-toggle">
-            <label class="role-option">
-              <input type="radio" name="hostRole" value="hoster" checked />
-              <span>Hoster (Monitor only)</span>
-            </label>
-            <label class="role-option">
-              <input type="radio" name="hostRole" value="player" />
-              <span>Player (Play too)</span>
-            </label>
-          </div>
-
-          <input id="hostNameInput" type="text" maxlength="20" placeholder="Host nickname (if playing)" class="hidden" />
-
-          <button class="btn secondary" onclick="createRoom()">Create Room</button>
-        </div>
+        <p class="hero-copy">
+          Host a timed trivia showdown or drop into a live room with a 6-digit ticket code. Scores sync across every phone and laptop in real time.
+        </p>
       </div>
 
-      <p id="homeError" class="error"></p>
+      <div id="homeError" class="error-banner hidden" role="alert"></div>
+
+      <div class="split-grid">
+        <!-- LEFT: JOIN A ROOM -->
+        <article class="panel panel-green">
+          <div class="panel-head">
+            <span class="panel-num">01</span>
+            <h2>Join with Ticket Code</h2>
+          </div>
+
+          <div class="form-stack">
+            <label class="field">
+              <span>6-Digit Room Code</span>
+              <input
+                type="text"
+                id="joinCodeInput"
+                class="code-input"
+                maxlength="6"
+                inputmode="numeric"
+                placeholder="482910"
+              />
+            </label>
+
+            <label class="field">
+              <span>Your Nickname</span>
+              <input
+                type="text"
+                id="playerNameInput"
+                maxlength="20"
+                placeholder="e.g. Misbah"
+              />
+            </label>
+
+            <button type="button" class="btn btn-light btn-full" onclick="joinRoom()">
+              Enter Arena →
+            </button>
+          </div>
+        </article>
+
+        <!-- RIGHT: HOST A ROOM -->
+        <article class="panel panel-paper">
+          <div class="panel-head">
+            <span class="panel-num">02</span>
+            <h2>Host a New Arena</h2>
+          </div>
+
+          <div class="form-stack">
+            <label class="field">
+              <span>Arena Title</span>
+              <input
+                type="text"
+                id="quizTitleInput"
+                maxlength="40"
+                value="Friday Night Showdown"
+                placeholder="Name your quiz room"
+              />
+            </label>
+
+            <div class="field-row">
+              <label class="field">
+                <span>Topic Deck</span>
+                <select id="topicSelect" onchange="toggleCustomBuilder()">
+                  <option value="webdev">Web Development (5 Qs)</option>
+                  <option value="history">History (5 Qs)</option>
+                  <option value="geography">Geography (5 Qs)</option>
+                  <option value="maps">World Maps &amp; Flags (5 Qs)</option>
+                  <option value="custom">Custom Q&amp;A Deck</option>
+                </select>
+              </label>
+
+              <label class="field">
+                <span>Timer / Question</span>
+                <select id="timeLimitSelect">
+                  <option value="10">10 Seconds</option>
+                  <option value="15" selected>15 Seconds</option>
+                  <option value="20">20 Seconds</option>
+                  <option value="30">30 Seconds</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="field">
+              <span>Host Role</span>
+              <div class="segmented" role="group" aria-label="Host role">
+                <button type="button" id="roleHosterBtn" class="seg-btn active" onclick="setHostRole('hoster')">Hoster Only</button>
+                <button type="button" id="rolePlayerBtn" class="seg-btn" onclick="setHostRole('player')">Host + Play</button>
+              </div>
+            </div>
+
+            <label id="hostNameWrap" class="field hidden">
+              <span>Your Player Nickname</span>
+              <input type="text" id="hostNameInput" maxlength="20" placeholder="Enter your nickname" />
+            </label>
+
+            <!-- Custom Question Builder -->
+            <div id="customBuilder" class="custom-builder hidden">
+              <div class="custom-head">
+                <strong>Custom Questions</strong>
+                <button type="button" class="btn-mini" onclick="addCustomQuestionRow()">+ Add Question</button>
+              </div>
+              <div id="customQuestionsList" class="custom-list"></div>
+            </div>
+
+            <button type="button" class="btn btn-ink btn-full" onclick="createRoom()">
+              Create Room &amp; Get Code →
+            </button>
+          </div>
+        </article>
+      </div>
     </section>
 
-    <!-- LOBBY SCREEN -->
-    <section id="lobbyScreen" class="card hidden">
-      <div class="lobby-header">
-        <div>
+    <!-- SCREEN 2: LIVE LOBBY -->
+    <section id="lobbyScreen" class="screen">
+      <div class="ticket-card">
+        <div class="ticket-main">
+          <span class="kicker">LIVE LOBBY · WAITING FOR START</span>
           <h2 id="lobbyTitle">Quiz Room</h2>
-          <p class="muted" id="lobbyMeta">Share this code with players:</p>
+          <p id="lobbyMeta" class="ticket-meta">Topic • 5 Qs • 15s each</p>
         </div>
-        <div class="code-box" id="displayRoomCode">------</div>
+
+        <div class="ticket-stub">
+          <span class="stub-label">ROOM CODE</span>
+          <div id="displayRoomCode" class="giant-code">000000</div>
+          <button type="button" id="copyCodeBtn" class="btn-mini" onclick="copyRoomCode()">Copy Code</button>
+        </div>
       </div>
 
-      <h3>Players Joined (<span id="playerCount">0</span>)</h3>
-      <div id="playerChips" class="chips"></div>
-
-      <div id="hostLobbyControls" class="hidden">
-        <button class="btn primary full" onclick="startGame()">Start Game</button>
+      <div class="roster-card">
+        <div class="roster-head">
+          <h3>Players on the Floor</h3>
+          <span class="count-pill"><span id="playerCount">0</span> JOINED</span>
+        </div>
+        <div id="playerChips" class="chip-grid"></div>
       </div>
-      <p id="playerWaitMsg" class="muted center hidden">Waiting for the host to start the game...</p>
+
+      <div id="hostLobbyControls" class="lobby-actions hidden">
+        <button type="button" class="btn btn-green btn-lg" onclick="startGame()">
+          Start Live Showdown →
+        </button>
+      </div>
+
+      <div id="playerWaitMsg" class="wait-banner hidden">
+        Hold tight — waiting for the host to launch Question 1...
+      </div>
     </section>
 
-    <!-- QUESTION SCREEN -->
-    <section id="gameScreen" class="card hidden">
-      <div class="game-top">
-        <span id="qCounter" class="pill">Question 1 / 5</span>
-        <span id="topicPill" class="pill">Topic</span>
-        <span id="timerPill" class="pill timer">15s</span>
+    <!-- SCREEN 3: LIVE GAME STAGE -->
+    <section id="gameScreen" class="screen">
+      <div class="stage-meta">
+        <div class="stage-tags">
+          <span id="questionCounter" class="mono-pill">Q 01 / 05</span>
+          <span id="topicBadge" class="mono-pill outline">TOPIC</span>
+        </div>
+        <div id="timerPill" class="timer-badge">15s</div>
       </div>
 
-      <h2 id="questionText" class="q-text">Loading question...</h2>
+      <div class="timer-track" aria-hidden="true">
+        <div id="timerFill" class="timer-fill"></div>
+      </div>
 
-      <!-- Options (playable for players, read-only highlight for hoster) -->
+      <article class="question-board">
+        <h2 id="questionText">Loading question...</h2>
+      </article>
+
       <div id="optionsGrid" class="options-grid"></div>
 
-      <p id="answerFeedback" class="feedback"></p>
+      <div id="answerFeedback" class="feedback-strip hidden"></div>
 
-      <!-- LIVE HOST MONITOR (visible ONLY to Hoster role) -->
-      <div id="hostMonitorPanel" class="monitor-panel hidden">
-        <h3>📊 Live Player Choices & Points</h3>
-        <div id="monitorList" class="monitor-list"></div>
-      </div>
-
-      <div id="hostGameControls" class="hidden">
-        <button class="btn secondary full" onclick="nextQuestion()">Next Question</button>
+      <div id="hostGameControls" class="host-bar hidden">
+        <span id="answeredCounter" class="mono-note">0 / 0 players answered</span>
+        <button type="button" id="nextQuestionBtn" class="btn btn-ink" onclick="nextQuestion()">
+          Next Question →
+        </button>
       </div>
     </section>
 
-    <!-- LEADERBOARD SCREEN -->
-    <section id="leaderboardScreen" class="card hidden center">
-      <h1>🏆 Final Leaderboard</h1>
-      <div id="leaderboardList" class="leaderboard"></div>
-      <button class="btn primary" onclick="location.reload()">Play Again</button>
+    <!-- SCREEN 4: PODIUM & LEADERBOARD -->
+    <section id="leaderboardScreen" class="screen">
+      <div class="podium-header">
+        <span class="kicker">FINAL STANDINGS</span>
+        <h2>THE WINNERS BOARD</h2>
+      </div>
+
+      <div id="podiumGrid" class="podium-grid"></div>
+
+      <div class="scoreboard-card">
+        <div class="roster-head">
+          <h3>Full Leaderboard</h3>
+          <span id="totalPlayersSummary" class="mono-note">0 Players</span>
+        </div>
+        <div id="leaderboardList" class="leaderboard-list"></div>
+      </div>
+
+      <div class="lobby-actions">
+        <button type="button" class="btn btn-ink btn-lg" onclick="resetToHome()">
+          Back to Home
+        </button>
+      </div>
     </section>
-  </div>
+  </main>
 
   <script type="module" src="app.js"></script>
 </body>

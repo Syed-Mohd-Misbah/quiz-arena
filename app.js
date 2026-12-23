@@ -9,7 +9,6 @@ import {
   onSnapshot
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
-// Reuses your existing free Firebase project (separate "quiz_rooms" collection)
 const firebaseConfig = {
   apiKey: FIREBASE_API_KEY,
   authDomain: "gramclone-c9f46.firebaseapp.com",
@@ -75,113 +74,141 @@ let timerInterval = null;
 let timeLeft = 15;
 let unsub = null;
 let customCount = 0;
+let soundEnabled = true;
 
-// Show/hide host nickname input based on selected role
-document.querySelectorAll('input[name="hostRole"]').forEach((radio) => {
-  radio.addEventListener("change", () => {
-    const isPlayingHost = radio.value === "player" && radio.checked;
-    document.getElementById("hostNameInput").classList.toggle("hidden", !isPlayingHost);
-  });
-});
+// Lightweight Web Audio synth for crisp game-show feedback
+function playTone(freq, duration = 0.12, type = "triangle") {
+  if (!soundEnabled) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + duration);
+  } catch (_) {}
+}
+
+window.toggleSound = function () {
+  soundEnabled = !soundEnabled;
+  document.getElementById("soundToggle").textContent = soundEnabled ? "SFX: ON" : "SFX: OFF";
+  if (soundEnabled) playTone(520, 0.08);
+};
+
+function showScreen(id) {
+  document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+
+function showHomeError(msg) {
+  const box = document.getElementById("homeError");
+  if (!msg) {
+    box.classList.add("hidden");
+    box.textContent = "";
+    return;
+  }
+  box.textContent = msg;
+  box.classList.remove("hidden");
+}
+
+window.setHostRole = function (mode) {
+  hostMode = mode;
+  document.getElementById("roleHosterBtn").classList.toggle("active", mode === "hoster");
+  document.getElementById("rolePlayerBtn").classList.toggle("active", mode === "player");
+  document.getElementById("hostNameWrap").classList.toggle("hidden", mode !== "player");
+};
 
 window.toggleCustomBuilder = function () {
-  const topic = document.getElementById("topicSelect").value;
-  const builder = document.getElementById("customBuilder");
-  const isCustom = topic === "custom";
-  builder.classList.toggle("hidden", !isCustom);
-  if (isCustom && document.querySelectorAll(".custom-q-card").length === 0) {
-    addCustomQuestionForm();
+  const isCustom = document.getElementById("topicSelect").value === "custom";
+  document.getElementById("customBuilder").classList.toggle("hidden", !isCustom);
+  if (isCustom && document.getElementById("customQuestionsList").children.length === 0) {
+    addCustomQuestionRow();
+    addCustomQuestionRow();
   }
 };
 
-window.addCustomQuestionForm = function () {
+window.addCustomQuestionRow = function () {
   customCount += 1;
   const list = document.getElementById("customQuestionsList");
   const card = document.createElement("div");
   card.className = "custom-q-card";
   card.innerHTML = `
-    <div class="custom-q-head">
-      <span>Custom Question #${customCount}</span>
-      <button type="button" class="remove-q-btn" onclick="this.closest('.custom-q-card').remove()">Remove</button>
+    <div class="custom-q-top">
+      <span>QUESTION #${customCount}</span>
+      <button type="button" class="btn-mini" onclick="this.closest('.custom-q-card').remove()">Remove</button>
     </div>
-    <input type="text" class="cq-text" placeholder="Enter your question..." />
-    <div class="custom-opts-grid">
-      <input type="text" class="cq-opt0" placeholder="Option A" />
-      <input type="text" class="cq-opt1" placeholder="Option B" />
-      <input type="text" class="cq-opt2" placeholder="Option C" />
-      <input type="text" class="cq-opt3" placeholder="Option D" />
+    <input type="text" class="cq-text" placeholder="Type your question..." />
+    <div class="custom-opts">
+      <input type="text" class="cq-opt" placeholder="Option A" />
+      <input type="text" class="cq-opt" placeholder="Option B" />
+      <input type="text" class="cq-opt" placeholder="Option C" />
+      <input type="text" class="cq-opt" placeholder="Option D" />
     </div>
     <select class="cq-ans">
-      <option value="0">Correct: Option A</option>
-      <option value="1">Correct: Option B</option>
-      <option value="2">Correct: Option C</option>
-      <option value="3">Correct: Option D</option>
+      <option value="0">Correct Answer: A</option>
+      <option value="1">Correct Answer: B</option>
+      <option value="2">Correct Answer: C</option>
+      <option value="3">Correct Answer: D</option>
     </select>
   `;
   list.appendChild(card);
 };
 
-function collectCustomQuestions() {
+function readCustomQuestions() {
   const cards = document.querySelectorAll(".custom-q-card");
   const result = [];
   cards.forEach((card) => {
     const q = card.querySelector(".cq-text").value.trim();
-    const o0 = card.querySelector(".cq-opt0").value.trim();
-    const o1 = card.querySelector(".cq-opt1").value.trim();
-    const o2 = card.querySelector(".cq-opt2").value.trim();
-    const o3 = card.querySelector(".cq-opt3").value.trim();
-    const ans = Number(card.querySelector(".cq-ans").value);
-    if (q && o0 && o1 && o2 && o3) {
-      result.push({ q, options: [o0, o1, o2, o3], answer: ans });
+    const opts = Array.from(card.querySelectorAll(".cq-opt")).map((i) => i.value.trim());
+    const answer = Number(card.querySelector(".cq-ans").value);
+    if (q && opts.every(Boolean)) {
+      result.push({ q, options: opts, answer });
     }
   });
   return result;
 }
 
-function showScreen(id) {
-  ["homeScreen", "lobbyScreen", "gameScreen", "leaderboardScreen"].forEach((s) => {
-    document.getElementById(s).classList.toggle("hidden", s !== id);
-  });
-}
-
-function generateCode() {
-  return String(Math.floor(100000 + Math.random() * 900000));
-}
-
 window.createRoom = async function () {
+  showHomeError("");
+  const title = document.getElementById("quizTitleInput").value.trim() || "Live Quiz Arena";
   const topicKey = document.getElementById("topicSelect").value;
-  const titleInput = document.getElementById("hostTitleInput").value.trim();
-  const selectedTime = Number(document.getElementById("timeLimitSelect").value) || 15;
-  const selectedRole = document.querySelector('input[name="hostRole"]:checked').value;
-  const hostNick = document.getElementById("hostNameInput").value.trim() || "Host";
-  const errBox = document.getElementById("homeError");
-  errBox.textContent = "";
+  roomTimeLimit = Number(document.getElementById("timeLimitSelect").value) || 15;
+  roomTopicLabel = TOPIC_LABELS[topicKey] || "Quiz";
 
-  let chosenQuestions = [];
+  let chosenQuestions = QUESTION_BANK[topicKey];
   if (topicKey === "custom") {
-    chosenQuestions = collectCustomQuestions();
-    if (chosenQuestions.length === 0) {
-      errBox.textContent = "Please fill in at least 1 complete custom question (with all 4 options).";
+    chosenQuestions = readCustomQuestions();
+    if (!chosenQuestions.length) {
+      showHomeError("Add at least 1 complete custom question (question + all 4 options).");
       return;
     }
-  } else {
-    chosenQuestions = QUESTION_BANK[topicKey];
   }
-
-  roomTopicLabel = TOPIC_LABELS[topicKey] || "Quiz";
-  const title = titleInput || `${roomTopicLabel} Battle`;
-  activeQuestions = chosenQuestions;
-  roomCode = generateCode();
-  isHost = true;
-  hostMode = selectedRole;
-  roomTimeLimit = selectedTime;
 
   const initialPlayers = {};
   if (hostMode === "player") {
-    playerId = "host_" + Date.now();
-    playerName = hostNick;
+    const hName = document.getElementById("hostNameInput").value.trim();
+    if (!hName) {
+      showHomeError("Enter your player nickname to play as Host + Player.");
+      return;
+    }
+    playerId = "p_" + Date.now() + "_" + Math.floor(Math.random() * 999);
+    playerName = hName;
     initialPlayers[playerId] = { name: playerName, score: 0, answers: {} };
+  } else {
+    playerId = null;
+    playerName = null;
   }
+
+  roomCode = String(Math.floor(100000 + Math.random() * 900000));
+  isHost = true;
+  activeQuestions = chosenQuestions;
+  currentQIndex = -1;
 
   try {
     await setDoc(doc(db, "quiz_rooms", roomCode), {
@@ -195,33 +222,34 @@ window.createRoom = async function () {
       players: initialPlayers,
       createdAt: Date.now()
     });
+    playTone(620, 0.12);
     subscribeToRoom();
   } catch (err) {
-    errBox.textContent = "Could not create room: " + err.message;
+    showHomeError("Could not create room: " + err.message);
   }
 };
 
 window.joinRoom = async function () {
+  showHomeError("");
   const code = document.getElementById("joinCodeInput").value.trim();
   const name = document.getElementById("playerNameInput").value.trim();
-  const errBox = document.getElementById("homeError");
-  errBox.textContent = "";
 
   if (code.length !== 6 || !name) {
-    errBox.textContent = "Enter a valid 6-digit code and your nickname.";
+    showHomeError("Enter a valid 6-digit room code and your nickname.");
     return;
   }
 
   try {
     const snap = await getDoc(doc(db, "quiz_rooms", code));
     if (!snap.exists()) {
-      errBox.textContent = "Room not found. Check the 6-digit code.";
+      showHomeError("Room not found. Double-check the 6-digit code.");
       return;
     }
 
     roomCode = code;
     isHost = false;
     hostMode = "player";
+    currentQIndex = -1;
     playerId = "p_" + Date.now() + "_" + Math.floor(Math.random() * 999);
     playerName = name;
 
@@ -229,16 +257,17 @@ window.joinRoom = async function () {
       [`players.${playerId}`]: { name: playerName, score: 0, answers: {} }
     });
 
+    playTone(540, 0.12);
     subscribeToRoom();
   } catch (err) {
-    errBox.textContent = "Could not join room: " + err.message;
+    showHomeError("Could not join room: " + err.message);
   }
 };
 
 function subscribeToRoom() {
   const badge = document.getElementById("roomBadge");
-  const roleTag = isHost ? (hostMode === "hoster" ? "Hoster" : "Host + Player") : "Player";
-  badge.textContent = `Room: ${roomCode} • ${roleTag}`;
+  const roleTag = isHost ? (hostMode === "hoster" ? "HOSTER" : "HOST + PLAY") : "PLAYER";
+  badge.textContent = `ROOM ${roomCode} · ${roleTag}`;
   badge.classList.remove("hidden");
 
   if (unsub) unsub();
@@ -247,9 +276,10 @@ function subscribeToRoom() {
     const data = snap.data();
     roomTimeLimit = data.timeLimit || 15;
     roomTopicLabel = data.topicLabel || "Quiz";
-    activeQuestions = Array.isArray(data.questions) && data.questions.length
-      ? data.questions
-      : QUESTION_BANK.webdev;
+    activeQuestions =
+      Array.isArray(data.questions) && data.questions.length
+        ? data.questions
+        : QUESTION_BANK.webdev;
 
     if (data.status === "lobby") {
       renderLobby(data);
@@ -265,20 +295,31 @@ function renderLobby(data) {
   showScreen("lobbyScreen");
   document.getElementById("lobbyTitle").textContent = data.title;
   document.getElementById("lobbyMeta").textContent =
-    `Topic: ${roomTopicLabel} • ${activeQuestions.length} Qs • ${data.timeLimit || 15}s each`;
+    `${roomTopicLabel} · ${activeQuestions.length} Questions · ${data.timeLimit || 15}s per round`;
   document.getElementById("displayRoomCode").textContent = roomCode;
 
   const playersArr = Object.values(data.players || {});
   document.getElementById("playerCount").textContent = playersArr.length;
   document.getElementById("playerChips").innerHTML = playersArr.length
-    ? playersArr.map((p) => `<span class="chip">${p.name}</span>`).join("")
-    : `<span class="muted">No players yet...</span>`;
+    ? playersArr.map((p) => `<span class="player-chip">${escapeHtml(p.name)}</span>`).join("")
+    : `<span class="mono-note">Share the 6-digit code — players will appear here live.</span>`;
 
   document.getElementById("hostLobbyControls").classList.toggle("hidden", !isHost);
   document.getElementById("playerWaitMsg").classList.toggle("hidden", isHost);
 }
 
+window.copyRoomCode = async function () {
+  if (!roomCode) return;
+  try {
+    await navigator.clipboard.writeText(roomCode);
+    const btn = document.getElementById("copyCodeBtn");
+    btn.textContent = "Copied!";
+    setTimeout(() => { btn.textContent = "Copy Code"; }, 1600);
+  } catch (_) {}
+};
+
 window.startGame = async function () {
+  playTone(720, 0.14);
   await updateDoc(doc(db, "quiz_rooms", roomCode), {
     status: "playing",
     currentQuestion: 0
@@ -289,16 +330,41 @@ function startTimer() {
   clearInterval(timerInterval);
   timeLeft = roomTimeLimit;
   const pill = document.getElementById("timerPill");
+  const fill = document.getElementById("timerFill");
+
   pill.textContent = `${timeLeft}s`;
+  pill.classList.remove("urgent");
+  fill.classList.remove("urgent");
+  fill.style.transition = "none";
+  fill.style.width = "100%";
+
+  requestAnimationFrame(() => {
+    fill.style.transition = `width ${roomTimeLimit}s linear`;
+    fill.style.width = "0%";
+  });
 
   timerInterval = setInterval(() => {
     timeLeft -= 1;
-    pill.textContent = `${Math.max(0, timeLeft)}s`;
+    const clamped = Math.max(0, timeLeft);
+    pill.textContent = `${clamped}s`;
+
+    if (clamped <= 5 && clamped > 0) {
+      pill.classList.add("urgent");
+      fill.classList.add("urgent");
+      playTone(440, 0.05, "sine");
+    }
+
     if (timeLeft <= 0) {
       clearInterval(timerInterval);
       disableOptions();
     }
   }, 1000);
+}
+
+function disableOptions() {
+  document.querySelectorAll(".opt-btn").forEach((btn) => {
+    btn.disabled = true;
+  });
 }
 
 function renderQuestion(data) {
@@ -309,107 +375,101 @@ function renderQuestion(data) {
 
   const isHosterOnly = isHost && hostMode === "hoster";
 
-  if (idx !== currentQIndex) {
-    currentQIndex = idx;
-    hasAnswered = false;
-    document.getElementById("answerFeedback").textContent = "";
-    document.getElementById("qCounter").textContent = `Question ${idx + 1} / ${activeQuestions.length}`;
-    document.getElementById("topicPill").textContent = roomTopicLabel;
-    document.getElementById("questionText").textContent = item.q;
-    document.getElementById("hostGameControls").classList.toggle("hidden", !isHost);
-    document.getElementById("hostMonitorPanel").classList.toggle("hidden", !isHosterOnly);
+  // Update answered counter for host on every snapshot
+  const playersArr = Object.values(data.players || {});
+  const answeredCount = playersArr.filter((p) => p.answers && p.answers[idx] !== undefined).length;
+  document.getElementById("answeredCounter").textContent =
+    `${answeredCount} / ${playersArr.length} players locked in`;
 
-    const grid = document.getElementById("optionsGrid");
-    grid.innerHTML = item.options
-      .map(
-        (opt, i) => `
-        <button
-          class="opt-btn opt-${i} ${isHosterOnly ? "hoster-view" : ""}"
-          ${isHosterOnly ? "disabled" : `onclick="submitAnswer(${i}, this)"`}
-        >
-          ${opt}
-        </button>`
-      )
-      .join("");
+  const hostBar = document.getElementById("hostGameControls");
+  hostBar.classList.toggle("hidden", !isHost);
+  const nextBtn = document.getElementById("nextQuestionBtn");
+  nextBtn.textContent =
+    idx + 1 >= activeQuestions.length ? "Finish & Reveal Podium →" : "Next Question →";
 
-    startTimer();
-  }
+  // Only re-render question DOM & restart timer when moving to a new question
+  if (currentQIndex === idx) return;
+  currentQIndex = idx;
+  hasAnswered = false;
+
+  const qNum = String(idx + 1).padStart(2, "0");
+  const qTotal = String(activeQuestions.length).padStart(2, "0");
+  document.getElementById("questionCounter").textContent = `Q ${qNum} / ${qTotal}`;
+  document.getElementById("topicBadge").textContent = roomTopicLabel.toUpperCase();
+  document.getElementById("questionText").textContent = item.q;
+
+  const feedback = document.getElementById("answerFeedback");
+  feedback.classList.add("hidden");
+  feedback.textContent = "";
+
+  const letters = ["A", "B", "C", "D"];
+  const grid = document.getElementById("optionsGrid");
+  grid.innerHTML = item.options
+    .map(
+      (opt, optIdx) => `
+      <button
+        type="button"
+        class="opt-btn"
+        data-opt="${optIdx}"
+        ${isHosterOnly ? "disabled" : ""}
+        onclick="submitAnswer(${idx}, ${optIdx})"
+      >
+        <span class="opt-letter">${letters[optIdx]}</span>
+        <span>${escapeHtml(opt)}</span>
+      </button>
+    `
+    )
+    .join("");
 
   if (isHosterOnly) {
-    renderHostMonitor(data, idx, item);
-  }
-}
-
-function renderHostMonitor(data, qIdx, item) {
-  const players = Object.values(data.players || {}).sort((a, b) => b.score - a.score);
-  const list = document.getElementById("monitorList");
-
-  if (!players.length) {
-    list.innerHTML = `<p class="muted">No players in this room yet.</p>`;
-    return;
+    feedback.textContent = "Hoster View — watch live responses and click Next Question when ready.";
+    feedback.classList.remove("hidden");
   }
 
-  list.innerHTML = players
-    .map((p) => {
-      const choiceIdx = p.answers ? p.answers[qIdx] : undefined;
-      let choiceHtml = `<span class="m-choice">Waiting...</span>`;
-
-      if (choiceIdx !== undefined && choiceIdx !== null) {
-        const isCorrect = choiceIdx === item.answer;
-        choiceHtml = `<span class="m-choice ${isCorrect ? "right" : "wrong"}">
-          ${isCorrect ? "✅" : "❌"} ${item.options[choiceIdx]}
-        </span>`;
-      }
-
-      return `
-        <div class="monitor-row">
-          <span><strong>${p.name}</strong></span>
-          ${choiceHtml}
-          <span class="m-score">${p.score} pts</span>
-        </div>
-      `;
-    })
-    .join("");
+  startTimer();
 }
 
-function disableOptions() {
-  document.querySelectorAll(".opt-btn").forEach((b) => (b.disabled = true));
-}
-
-window.submitAnswer = async function (chosenIdx, btn) {
-  if ((isHost && hostMode === "hoster") || hasAnswered || timeLeft <= 0) return;
+window.submitAnswer = async function (qIdx, selectedIdx) {
+  if (hasAnswered || !playerId) return;
   hasAnswered = true;
-  clearInterval(timerInterval);
-
-  const item = activeQuestions[currentQIndex];
-  const isCorrect = chosenIdx === item.answer;
-  const feedback = document.getElementById("answerFeedback");
-
-  btn.classList.add("selected");
   disableOptions();
 
-  let newScore = 0;
-  const snap = await getDoc(doc(db, "quiz_rooms", roomCode));
-  const currentScore = snap.data().players?.[playerId]?.score || 0;
+  const item = activeQuestions[qIdx];
+  const isCorrect = selectedIdx === item.answer;
+  const pointsEarned = isCorrect ? 100 + Math.max(0, timeLeft) * 10 : 0;
 
-  if (isCorrect) {
-    const points = 100 + timeLeft * 10;
-    newScore = currentScore + points;
-    feedback.textContent = `✅ Correct! +${points} points`;
-    feedback.style.color = "#38d9c8";
-  } else {
-    newScore = currentScore;
-    feedback.textContent = `❌ Wrong! Correct answer: ${item.options[item.answer]}`;
-    feedback.style.color = "#ff6b81";
-  }
-
-  await updateDoc(doc(db, "quiz_rooms", roomCode), {
-    [`players.${playerId}.score`]: newScore,
-    [`players.${playerId}.answers.${currentQIndex}`]: chosenIdx
+  const buttons = document.querySelectorAll(".opt-btn");
+  buttons.forEach((btn) => {
+    const idx = Number(btn.dataset.opt);
+    if (idx === item.answer) btn.classList.add("correct");
+    else if (idx === selectedIdx && !isCorrect) btn.classList.add("wrong");
   });
+
+  const feedback = document.getElementById("answerFeedback");
+  feedback.textContent = isCorrect
+    ? `Correct! +${pointsEarned} pts locked in.`
+    : `Not quite — correct answer was "${item.options[item.answer]}".`;
+  feedback.classList.remove("hidden");
+
+  playTone(isCorrect ? 760 : 220, isCorrect ? 0.16 : 0.22);
+
+  try {
+    const ref = doc(db, "quiz_rooms", roomCode);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return;
+    const currentScore = snap.data().players?.[playerId]?.score || 0;
+
+    await updateDoc(ref, {
+      [`players.${playerId}.score`]: currentScore + pointsEarned,
+      [`players.${playerId}.answers.${qIdx}`]: selectedIdx
+    });
+  } catch (err) {
+    console.error("Score update failed:", err);
+  }
 };
 
 window.nextQuestion = async function () {
+  clearInterval(timerInterval);
   const nextIdx = currentQIndex + 1;
   if (nextIdx >= activeQuestions.length) {
     await updateDoc(doc(db, "quiz_rooms", roomCode), { status: "finished" });
@@ -421,19 +481,72 @@ window.nextQuestion = async function () {
 function renderLeaderboard(data) {
   clearInterval(timerInterval);
   showScreen("leaderboardScreen");
+  playTone(880, 0.22);
 
-  const players = Object.values(data.players || {}).sort((a, b) => b.score - a.score);
-  const list = document.getElementById("leaderboardList");
+  const ranked = Object.values(data.players || {}).sort((a, b) => b.score - a.score);
+  document.getElementById("totalPlayersSummary").textContent = `${ranked.length} Players`;
 
-  list.innerHTML = players.length
-    ? players
+  // Stepped podium order: 2nd | 1st | 3rd
+  const podiumOrder = [
+    { data: ranked[1], rank: 2, label: "2ND" },
+    { data: ranked[0], rank: 1, label: "1ST" },
+    { data: ranked[2], rank: 3, label: "3RD" }
+  ].filter((p) => p.data);
+
+  document.getElementById("podiumGrid").innerHTML = podiumOrder.length
+    ? podiumOrder
         .map(
-          (p, i) => `
-          <div class="lb-row ${i === 0 ? "top1" : ""}">
-            <span>#${i + 1} ${p.name}</span>
-            <span>${p.score} pts</span>
-          </div>`
+          (p) => `
+          <div class="podium-step rank-${p.rank}">
+            <div class="podium-rank">${p.label}</div>
+            <div class="podium-name">${escapeHtml(p.data.name)}</div>
+            <div class="podium-score">${p.data.score} pts</div>
+          </div>
+        `
         )
         .join("")
-    : `<p class="muted">No players scored in this game.</p>`;
+    : `<p class="mono-note" style="grid-column:1/-1;text-align:center;">No player scores recorded.</p>`;
+
+  document.getElementById("leaderboardList").innerHTML = ranked.length
+    ? ranked
+        .map(
+          (p, i) => `
+          <div class="lb-row ${i === 0 ? "top" : ""}">
+            <div class="lb-left">
+              <span class="lb-rank">#${i + 1}</span>
+              <span>${escapeHtml(p.name)}</span>
+            </div>
+            <span class="lb-pts">${p.score} pts</span>
+          </div>
+        `
+        )
+        .join("")
+    : `<p class="mono-note">No players joined this session.</p>`;
+}
+
+window.confirmLeaveHome = function () {
+  if (!roomCode || confirm("Leave the current room and return home?")) {
+    resetToHome();
+  }
+};
+
+window.resetToHome = function () {
+  clearInterval(timerInterval);
+  if (unsub) unsub();
+  unsub = null;
+  roomCode = null;
+  isHost = false;
+  currentQIndex = -1;
+  document.getElementById("roomBadge").classList.add("hidden");
+  showScreen("homeScreen");
+};
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[c]));
 }
